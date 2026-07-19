@@ -16,7 +16,7 @@ import { PrismaClient } from "@prisma/client";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 import { requireAuth, errorHandler } from "./middleware.js";
-import { ARTICLES } from "./articles.js";
+import { fetchGuardian } from "./guardian.js";
 
 const PORT = process.env.PORT || 4000;
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
@@ -81,12 +81,19 @@ app.get("/api/me", requireAuth, (req, res) => {
 
 // --- News ------------------------------------------------------------------
 
-app.get("/api/articles", (req, res) => {
-  res.json({ articles: ARTICLES });
+app.get("/api/articles", async (req, res, next) => {
+  try {
+    const articles = await fetchGuardian({ pageSize: 12 });
+    res.json({ articles });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// LLM-powered smart search. Sends the article catalog + user query to Gemini
-// and asks it to return the ids of the best-matching articles.
+// LLM-powered smart search — the "retrieve then rerank" pattern:
+//   1. Fetch fresh articles from Guardian matching the query.
+//   2. Send those articles + query to Gemini and ask it to pick the best few.
+//   3. Return the LLM's picks with a short explanation.
 app.post("/api/search", requireAuth, async (req, res, next) => {
   try {
     const { query } = req.body || {};
@@ -97,7 +104,14 @@ app.post("/api/search", requireAuth, async (req, res, next) => {
       return res.status(500).json({ error: "GEMINI_API_KEY not set on server" });
     }
 
-    const catalog = ARTICLES.map(({ id, title, summary, category }) => ({
+    // 1. Retrieve candidates from Guardian.
+    const candidates = await fetchGuardian({ query, pageSize: 20 });
+    if (candidates.length === 0) {
+      return res.json({ query, explanation: "No articles found for that query.", matches: [] });
+    }
+
+    // 2. Ask Gemini to rerank.
+    const catalog = candidates.map(({ id, title, summary, category }) => ({
       id,
       title,
       summary,
@@ -108,15 +122,15 @@ app.post("/api/search", requireAuth, async (req, res, next) => {
 
 "${query}"
 
-Here are the available articles as JSON:
+Here are the candidate articles (already keyword-matched) as JSON:
 ${JSON.stringify(catalog, null, 2)}
 
 Return ONLY a JSON object (no markdown, no code fences) of the form:
 {
-  "matchIds": ["a1", "a3"],
+  "matchIds": ["<id>", "<id>"],
   "explanation": "one short sentence explaining why these match"
 }
-Pick between 1 and 4 article ids that best match the user's intent. If nothing matches, return an empty matchIds array with a short explanation.`;
+Pick between 1 and 4 article ids that best match the user's intent. If nothing is a good match, return an empty matchIds array.`;
 
     const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
@@ -133,7 +147,7 @@ Pick between 1 and 4 article ids that best match the user's intent. If nothing m
       return res.status(502).json({ error: "LLM returned non-JSON output", raw });
     }
 
-    const matches = ARTICLES.filter((a) => parsed.matchIds?.includes(a.id));
+    const matches = candidates.filter((a) => parsed.matchIds?.includes(a.id));
     res.json({ query, explanation: parsed.explanation, matches });
   } catch (err) {
     next(err);

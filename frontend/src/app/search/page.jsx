@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api, getToken, clearToken } from "@/lib/api";
 import { useRouter } from "next/navigation";
+import ArticleCard from "@/components/ArticleCard";
 
 export default function SearchPage() {
   const router = useRouter();
@@ -37,13 +38,13 @@ export default function SearchPage() {
     <div>
       <h1>Smart search</h1>
       <p style={{ color: "#666" }}>
-        Ask in plain English — the LLM will pick the most relevant articles.
+        Ask in plain English — Guardian fetches candidates and Gemini picks the best matches.
       </p>
 
       <form onSubmit={onSubmit} style={{ display: "flex", gap: 8, marginBottom: 24 }}>
         <input
           type="text"
-          placeholder='e.g. "anything about AI hardware"'
+          placeholder='e.g. "anything about india"'
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           required
@@ -72,22 +73,7 @@ export default function SearchPage() {
           <p style={{ fontStyle: "italic", color: "#555" }}>{result.explanation}</p>
           <ul style={{ listStyle: "none", padding: 0 }}>
             {result.matches.map((a) => (
-              <li
-                key={a.id}
-                style={{
-                  background: "#fff",
-                  padding: 16,
-                  borderRadius: 8,
-                  marginBottom: 12,
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-                }}
-              >
-                <div style={{ fontSize: 12, color: "#888", textTransform: "uppercase" }}>
-                  {a.category} · {a.publishedAt}
-                </div>
-                <div style={{ fontWeight: 600, fontSize: 18, margin: "4px 0" }}>{a.title}</div>
-                <div style={{ color: "#444" }}>{a.summary}</div>
-              </li>
+              <ArticleCard key={a.id} article={a} />
             ))}
             {result.matches.length === 0 && <li>No matches.</li>}
           </ul>
