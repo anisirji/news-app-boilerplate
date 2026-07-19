@@ -119,7 +119,7 @@ Return ONLY a JSON object (no markdown, no code fences) of the form:
 Pick between 1 and 4 article ids that best match the user's intent. If nothing matches, return an empty matchIds array with a short explanation.`;
 
     const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
     const result = await model.generateContent(prompt);
     const raw = result.response.text().trim();
 
