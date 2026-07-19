@@ -21,6 +21,9 @@ export default function RootLayout({ children }) {
           <Link href="/search" style={{ color: "#fff", textDecoration: "none" }}>
             Smart Search
           </Link>
+          <Link href="/profile" style={{ color: "#fff", textDecoration: "none" }}>
+            Profile
+          </Link>
           <span style={{ flex: 1 }} />
           <Link href="/login" style={{ color: "#fff", textDecoration: "none" }}>
             Login
